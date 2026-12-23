@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -444,7 +445,11 @@ func (mlh *MindloopHandler) HandleIntentResume(w http.ResponseWriter, r *http.Re
 	id, _ := strconv.ParseUint(idStr, 10, 32)
 
 	// 1. Resume the intent
-	_, _ = mlh.intent.ResumeIntent(uint(id))
+	if _, err := mlh.intent.ResumeIntent(uint(id)); err != nil {
+		log.Error().Err(err).Msg("Error resuming intent")
+		http.Redirect(w, r, "/intent?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
 
 	// 2. Automatically complete any active side quest
 	activeQuest, _ := mlh.quest.GetActiveQuest()
