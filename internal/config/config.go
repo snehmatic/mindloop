@@ -16,8 +16,28 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+var (
+	dataDirOverrideMu sync.RWMutex
+	dataDirOverride   string
+)
+
+// SetDataDirOverride sets an explicit directory for mindloop config and database storage.
+// Passing an empty string clears the override and restores default resolution.
+func SetDataDirOverride(dir string) {
+	dataDirOverrideMu.Lock()
+	dataDirOverride = dir
+	dataDirOverrideMu.Unlock()
+}
+
 // GetUserConfigPath returns the path to the user configuration file
 func GetUserConfigPath() string {
+	dataDirOverrideMu.RLock()
+	override := dataDirOverride
+	dataDirOverrideMu.RUnlock()
+	if override != "" {
+		return filepath.Join(override, "user_config.yaml")
+	}
+
 	localFile := "user_config.yaml"
 	if _, err := os.Stat(localFile); err == nil {
 		return localFile
@@ -30,6 +50,16 @@ var Version = "dev"
 
 // GetDataDir returns the directory where mindloop data is stored
 func GetDataDir() string {
+	dataDirOverrideMu.RLock()
+	override := dataDirOverride
+	dataDirOverrideMu.RUnlock()
+	if override != "" {
+		if _, err := os.Stat(override); os.IsNotExist(err) {
+			_ = os.MkdirAll(override, 0755)
+		}
+		return override
+	}
+
 	homeDir, err := os.UserHomeDir()
 	if err != nil {
 		return "."

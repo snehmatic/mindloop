@@ -36,6 +36,7 @@ func newBackupTestDB(t *testing.T) *gorm.DB {
 		&models.PointTransaction{},
 		&models.Task{},
 		&models.SubTask{},
+		&models.BrainDump{},
 	); err != nil {
 		t.Fatalf("migrate test db: %v", err)
 	}
@@ -54,6 +55,10 @@ func TestExportImportIncludesTasksAndSubTasks(t *testing.T) {
 	subTask := models.SubTask{TaskID: task.ID, Title: "Back up subtasks", Status: models.StatusCompleted, Position: 3}
 	if err := db.Create(&subTask).Error; err != nil {
 		t.Fatalf("create subtask: %v", err)
+	}
+	dump := models.BrainDump{Content: "Capture quick thought"}
+	if err := db.Create(&dump).Error; err != nil {
+		t.Fatalf("create brain dump: %v", err)
 	}
 
 	filePath := filepath.Join(t.TempDir(), "mindloop-backup.json")
@@ -74,6 +79,13 @@ func TestExportImportIncludesTasksAndSubTasks(t *testing.T) {
 	}
 	if len(exported.SubTasks) != 1 || exported.SubTasks[0].Title != subTask.Title {
 		t.Fatalf("expected exported subtask, got %#v", exported.SubTasks)
+	}
+	if len(exported.BrainDumps) != 1 || exported.BrainDumps[0].Content != dump.Content {
+		t.Fatalf("expected exported brain dump, got %#v", exported.BrainDumps)
+	}
+
+	if err := db.Session(&gorm.Session{AllowGlobalUpdate: true}).Delete(&models.BrainDump{}).Error; err != nil {
+		t.Fatalf("clear brain dumps: %v", err)
 	}
 
 	if err := db.Session(&gorm.Session{AllowGlobalUpdate: true}).Delete(&models.SubTask{}).Error; err != nil {
@@ -99,5 +111,12 @@ func TestExportImportIncludesTasksAndSubTasks(t *testing.T) {
 	}
 	if restoredTask.SubTasks[0].Title != subTask.Title || restoredTask.SubTasks[0].Position != subTask.Position {
 		t.Fatalf("restored subtask mismatch: %#v", restoredTask.SubTasks[0])
+	}
+	var restoredDump models.BrainDump
+	if err := db.First(&restoredDump, dump.ID).Error; err != nil {
+		t.Fatalf("load restored brain dump: %v", err)
+	}
+	if restoredDump.Content != dump.Content {
+		t.Fatalf("restored brain dump mismatch: %#v", restoredDump)
 	}
 }

@@ -8,10 +8,29 @@ import (
 	"errors"
 	"io"
 	"os"
+	"sync"
 )
 
+var (
+	encKeyMu       sync.RWMutex
+	encKeyOverride string
+)
+
+// SetEncryptionKey sets an explicit encryption key override (e.g. from Android Keystore).
+// Passing an empty string clears the override and falls back to MINDLOOP_ENC_KEY.
+func SetEncryptionKey(key string) {
+	encKeyMu.Lock()
+	encKeyOverride = key
+	encKeyMu.Unlock()
+}
+
 func getEncryptionKey() []byte {
-	key := os.Getenv("MINDLOOP_ENC_KEY")
+	encKeyMu.RLock()
+	key := encKeyOverride
+	encKeyMu.RUnlock()
+	if key == "" {
+		key = os.Getenv("MINDLOOP_ENC_KEY")
+	}
 	if key == "" {
 		key = "mindloop-default-secret-key-32b!" // 32 bytes
 	}

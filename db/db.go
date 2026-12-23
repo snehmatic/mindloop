@@ -3,6 +3,7 @@ package db
 
 import (
 	"fmt"
+	"os"
 
 	"github.com/glebarez/sqlite"
 	"github.com/snehmatic/mindloop/internal/config"
@@ -48,7 +49,11 @@ func GetLocalDBPath() string {
 
 // LocalConn establishes a connection to the local SQLite database
 func LocalConn() (*gorm.DB, error) {
-	dbPath := GetLocalDBPath()
+	return LocalConnAt(GetLocalDBPath())
+}
+
+// LocalConnAt establishes a connection to a SQLite database at the given file path.
+func LocalConnAt(dbPath string) (*gorm.DB, error) {
 	db, err := gorm.Open(sqlite.Open(dbPath), &gorm.Config{
 		NamingStrategy: schema.NamingStrategy{
 			SingularTable: true,
@@ -77,12 +82,17 @@ func ConnectToDb(appConfig config.Config) (*gorm.DB, error) {
 	case config.ByoDB:
 		fallthrough // as of now, ByoDB is same as API mode
 	case config.API:
-		connString := fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=disable",
+		sslMode := os.Getenv("DB_SSLMODE")
+		if sslMode == "" {
+			sslMode = "disable"
+		}
+		connString := fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=%s",
 			appConfig.DBConfig.Host,
 			appConfig.DBConfig.Port,
 			appConfig.DBConfig.User,
 			appConfig.DBConfig.Password,
 			appConfig.DBConfig.Name,
+			sslMode,
 		)
 		return Conn(connString)
 	default:
