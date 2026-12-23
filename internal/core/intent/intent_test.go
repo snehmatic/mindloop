@@ -1,6 +1,7 @@
 package intent_test
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/glebarez/sqlite"
@@ -84,5 +85,71 @@ func TestIntentService(t *testing.T) {
 	all, _ = s.ListIntents()
 	if len(all) != 0 {
 		t.Errorf("Expected 0 intents after deletion, got %d", len(all))
+	}
+}
+
+func TestSingleOngoingIntentConstraint(t *testing.T) {
+	db := setupTestDB(t)
+	s := intent.NewService(intent.NewSQLRepository(db))
+
+	first, err := s.StartIntent("First Intent")
+	if err != nil {
+		t.Fatalf("Failed to start first intent: %v", err)
+	}
+
+	// Cannot start another while one is active
+	if _, err := s.StartIntent("Second Intent"); !errors.Is(err, intent.ErrOngoingIntentExists) {
+		t.Fatalf("Expected ErrOngoingIntentExists when active intent exists, got %v", err)
+	}
+
+	// Pause first intent — still cannot start another while one is paused
+	if _, err := s.PauseIntent(first.ID); err != nil {
+		t.Fatalf("Failed to pause first intent: %v", err)
+	}
+	if _, err := s.StartIntent("Second Intent"); !errors.Is(err, intent.ErrOngoingIntentExists) {
+		t.Fatalf("Expected ErrOngoingIntentExists when paused intent exists, got %v", err)
+	}
+
+	// Resuming the sole paused intent succeeds
+	if _, err := s.ResumeIntent(first.ID); err != nil {
+		t.Fatalf("Failed to resume paused intent: %v", err)
+	}
+
+	// Simulate legacy DB state with a second paused intent; resuming it while first is active must fail
+	legacyPaused := &models.Intent{Name: "Legacy Paused", Status: models.StatusPaused}
+	if err := db.Create(legacyPaused).Error; err != nil {
+		t.Fatalf("Failed to seed legacy paused intent: %v", err)
+	}
+	if _, err := s.ResumeIntent(legacyPaused.ID); !errors.Is(err, intent.ErrOngoingIntentExists) {
+		t.Fatalf("Expected ErrOngoingIntentExists when resuming with another active intent, got %v", err)
+	}
+
+	// Clean up legacy paused intent and pause first; now simulate two paused intents
+	if err := db.Delete(legacyPaused).Error; err != nil {
+		t.Fatalf("Failed to delete legacy paused intent: %v", err)
+	}
+	if _, err := s.PauseIntent(first.ID); err != nil {
+		t.Fatalf("Failed to pause first intent: %v", err)
+	}
+	secondPaused := &models.Intent{Name: "Second Paused", Status: models.StatusPaused}
+	if err := db.Create(secondPaused).Error; err != nil {
+		t.Fatalf("Failed to seed second paused intent: %v", err)
+	}
+	if _, err := s.ResumeIntent(secondPaused.ID); !errors.Is(err, intent.ErrOngoingIntentExists) {
+		t.Fatalf("Expected ErrOngoingIntentExists when resuming with another paused intent, got %v", err)
+	}
+
+	// Delete second paused intent, resume and end first; starting a new intent now succeeds
+	if err := db.Delete(secondPaused).Error; err != nil {
+		t.Fatalf("Failed to delete second paused intent: %v", err)
+	}
+	if _, err := s.ResumeIntent(first.ID); err != nil {
+		t.Fatalf("Failed to resume first intent: %v", err)
+	}
+	if _, _, err := s.EndIntent("1", 10); err != nil {
+		t.Fatalf("Failed to end first intent: %v", err)
+	}
+	if _, err := s.StartIntent("Next Intent"); err != nil {
+		t.Fatalf("Expected starting new intent after ending previous to succeed, got %v", err)
 	}
 }

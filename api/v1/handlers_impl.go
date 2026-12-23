@@ -7,6 +7,7 @@ import (
 	"html/template"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"time"
@@ -478,6 +479,8 @@ func (mlh *MindloopHandler) HandleIntentSet(w http.ResponseWriter, r *http.Reque
 	_, err := mlh.intent.StartIntent(name)
 	if err != nil {
 		log.Error().Err(err).Msg("Error setting intent")
+		http.Redirect(w, r, "/intent?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
 	}
 
 	http.Redirect(w, r, "/intent", http.StatusSeeOther)

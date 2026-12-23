@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"errors"
+
 	"github.com/snehmatic/mindloop/internal/config"
 	"github.com/snehmatic/mindloop/internal/core/intent"
 	"github.com/snehmatic/mindloop/internal/utils"
@@ -30,15 +32,17 @@ var intentStartCmd = &cobra.Command{
 	Args:    cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		// start the intent
-		intent, err := intentService.StartIntent(args[0])
+		created, err := intentService.StartIntent(args[0])
 		if err != nil {
 			utils.PrintErrorln("Error starting intent:", err)
 			ac.Logger.Error().Msgf("Error starting intent: %v", err)
-			utils.PrintInfoln("Please try again or check your database connection.")
+			if !errors.Is(err, intent.ErrOngoingIntentExists) {
+				utils.PrintInfoln("Please try again or check your database connection.")
+			}
 			return
 		}
-		utils.PrintSuccessf("Intent '%s' started successfully with id %d!\n", intent.Name, intent.ID)
-		ac.Logger.Info().Msgf("Intent '%s' started successfully with id %d!", intent.Name, intent.ID)
+		utils.PrintSuccessf("Intent '%s' started successfully with id %d!\n", created.Name, created.ID)
+		ac.Logger.Info().Msgf("Intent '%s' started successfully with id %d!", created.Name, created.ID)
 	},
 }
 

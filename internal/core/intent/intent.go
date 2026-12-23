@@ -22,6 +22,14 @@ func (s *Service) StartIntent(name string) (*models.Intent, error) {
 		return nil, ErrNameCannotBeEmpty
 	}
 
+	existing, err := s.repo.GetOngoingIntent()
+	if err != nil {
+		return nil, err
+	}
+	if existing != nil {
+		return nil, ErrOngoingIntentExists
+	}
+
 	cleanedName, dueDate := nlp.ExtractDate(name)
 
 	intent := &models.Intent{
@@ -108,6 +116,16 @@ func (s *Service) ResumeIntent(id uint) (*models.Intent, error) {
 
 	if intent.Status != models.StatusPaused {
 		return nil, ErrIntentIsNotPaused
+	}
+
+	intents, err := s.repo.ListIntents()
+	if err != nil {
+		return nil, err
+	}
+	for _, other := range intents {
+		if other.ID != intent.ID && (other.Status == models.StatusActive || other.Status == models.StatusPaused) {
+			return nil, ErrOngoingIntentExists
+		}
 	}
 
 	intent.Status = models.StatusActive
