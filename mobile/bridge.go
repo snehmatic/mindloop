@@ -58,7 +58,9 @@ func Init(dataDir string, encKey string) error {
 	defer rtMu.Unlock()
 
 	if rt != nil {
-		closeLocked()
+		if err := closeLocked(); err != nil {
+			return fmt.Errorf("close existing runtime: %w", err)
+		}
 	}
 
 	config.SetDataDirOverride(dataDir)
