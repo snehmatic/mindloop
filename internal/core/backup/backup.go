@@ -30,6 +30,7 @@ type Data struct {
 	Tasks             []models.Task             `json:"tasks,omitempty"`
 	SubTasks          []models.SubTask          `json:"sub_tasks,omitempty"`
 	PointTransactions []models.PointTransaction `json:"point_transactions,omitempty"`
+	BrainDumps        []models.BrainDump        `json:"brain_dumps,omitempty"`
 }
 
 // Export saves all application data to a JSON file
@@ -46,6 +47,7 @@ func (s *Service) Export(filePath string) error {
 	s.DB.Find(&data.Tasks)
 	s.DB.Find(&data.SubTasks)
 	s.DB.Find(&data.PointTransactions)
+	s.DB.Find(&data.BrainDumps)
 
 	jsonData, err := json.MarshalIndent(data, "", "  ")
 	if err != nil {
@@ -73,6 +75,9 @@ func (s *Service) Import(filePath string) error {
 		// rows do not keep primary keys occupied when the backup recreates records
 		// with their original IDs.
 		if err := tx.Session(&gorm.Session{AllowGlobalUpdate: true}).Unscoped().Delete(&models.PointTransaction{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Session(&gorm.Session{AllowGlobalUpdate: true}).Unscoped().Delete(&models.BrainDump{}).Error; err != nil {
 			return err
 		}
 		if err := tx.Session(&gorm.Session{AllowGlobalUpdate: true}).Unscoped().Delete(&models.SubTask{}).Error; err != nil {
@@ -150,6 +155,11 @@ func (s *Service) Import(filePath string) error {
 		}
 		if len(data.PointTransactions) > 0 {
 			if err := tx.Create(&data.PointTransactions).Error; err != nil {
+				return err
+			}
+		}
+		if len(data.BrainDumps) > 0 {
+			if err := tx.Create(&data.BrainDumps).Error; err != nil {
 				return err
 			}
 		}
