@@ -2,9 +2,11 @@ package cli
 
 import (
 	"errors"
+	"time"
 
 	"github.com/snehmatic/mindloop/internal/config"
 	"github.com/snehmatic/mindloop/internal/core/intent"
+	"github.com/snehmatic/mindloop/internal/nlp"
 	"github.com/snehmatic/mindloop/internal/utils"
 	"github.com/snehmatic/mindloop/models"
 	"github.com/spf13/cobra"
@@ -31,8 +33,15 @@ var intentStartCmd = &cobra.Command{
 	Example: `mindloop intent start "Get this work done"`,
 	Args:    cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
+		dueStr, _ := cmd.Flags().GetString("due")
+		dueDate, err := nlp.ParseDueDate(dueStr)
+		if err != nil {
+			utils.PrintErrorln("Invalid --due date:", err)
+			return
+		}
+
 		// start the intent
-		created, err := intentService.StartIntent(args[0])
+		created, err := intentService.StartIntentWithDueDate(args[0], dueDate)
 		if err != nil {
 			utils.PrintErrorln("Error starting intent:", err)
 			ac.Logger.Error().Msgf("Error starting intent: %v", err)
@@ -41,8 +50,47 @@ var intentStartCmd = &cobra.Command{
 			}
 			return
 		}
-		utils.PrintSuccessf("Intent '%s' started successfully with id %d!\n", created.Name, created.ID)
+		if created.DueDate != nil {
+			utils.PrintSuccessf("Intent '%s' started successfully with id %d (due %s)!\n", created.Name, created.ID, created.DueDate.Format("2006-01-02"))
+		} else {
+			utils.PrintSuccessf("Intent '%s' started successfully with id %d!\n", created.Name, created.ID)
+		}
 		ac.Logger.Info().Msgf("Intent '%s' started successfully with id %d!", created.Name, created.ID)
+	},
+}
+
+// set/clear due date on an intent
+var intentDueCmd = &cobra.Command{
+	Use:     "due [id] [date]",
+	Short:   "Set or clear an intent's due date",
+	Example: `mindloop intent due 10 2026-12-31`,
+	Args:    cobra.RangeArgs(1, 2),
+	Run: func(cmd *cobra.Command, args []string) {
+		clearDue, _ := cmd.Flags().GetBool("clear")
+		var dueDate *time.Time
+		if !clearDue {
+			if len(args) < 2 {
+				utils.PrintWarnln("Provide a due date (YYYY-MM-DD or natural language) or pass --clear.")
+				return
+			}
+			var err error
+			dueDate, err = nlp.ParseDueDate(args[1])
+			if err != nil {
+				utils.PrintErrorln("Invalid due date:", err)
+				return
+			}
+		}
+
+		updated, err := intentService.SetIntentDueDate(args[0], dueDate)
+		if err != nil {
+			utils.PrintErrorln("Error updating intent due date:", err)
+			return
+		}
+		if updated.DueDate != nil {
+			utils.PrintSuccessf("Updated due date for intent %d to %s\n", updated.ID, updated.DueDate.Format("2006-01-02"))
+		} else {
+			utils.PrintSuccessf("Cleared due date for intent %d\n", updated.ID)
+		}
 	},
 }
 
@@ -136,7 +184,11 @@ var intentEndCmd = &cobra.Command{
 func init() {
 	rootCmd.AddCommand(intentCmd)
 	intentCmd.AddCommand(intentStartCmd)
+	intentCmd.AddCommand(intentDueCmd)
 	intentCmd.AddCommand(intentListCmd)
 	intentCmd.AddCommand(intentCurrentCmd)
 	intentCmd.AddCommand(intentEndCmd)
+
+	intentStartCmd.Flags().String("due", "", "Due date (YYYY-MM-DD or natural language like 'tomorrow')")
+	intentDueCmd.Flags().Bool("clear", false, "Clear the due date")
 }

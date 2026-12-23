@@ -2,10 +2,13 @@ package v1
 
 import (
 	"net/http"
+	"net/url"
 	"strconv"
+	"time"
 
 	"github.com/rs/zerolog/log"
 	"github.com/snehmatic/mindloop/internal/config"
+	"github.com/snehmatic/mindloop/internal/nlp"
 	"github.com/snehmatic/mindloop/models"
 )
 
@@ -88,7 +91,18 @@ func (mlh *MindloopHandler) HandleTaskCreate(w http.ResponseWriter, r *http.Requ
 	title := r.FormValue("title")
 	intentIDStr := r.FormValue("intent_id")
 	focusIDStr := r.FormValue("focus_id")
+	dueDateStr := r.FormValue("due_date")
 	source := r.FormValue("source") // allows redirecting back to /intent or /focus
+
+	dueDate, err := nlp.ParseDueDate(dueDateStr)
+	if err != nil {
+		redirectUrl := "/tasks?error=" + url.QueryEscape(err.Error())
+		if source != "" {
+			redirectUrl = source + "?error=" + url.QueryEscape(err.Error())
+		}
+		http.Redirect(w, r, redirectUrl, http.StatusSeeOther)
+		return
+	}
 
 	var intentID *uint
 	if intentIDStr != "" {
@@ -108,7 +122,7 @@ func (mlh *MindloopHandler) HandleTaskCreate(w http.ResponseWriter, r *http.Requ
 		}
 	}
 
-	_, err := mlh.task.CreateTask(title, intentID, focusID)
+	_, err = mlh.task.CreateTaskWithDueDate(title, intentID, focusID, dueDate)
 	if err != nil {
 		log.Error().Err(err).Msg("Error creating task")
 		redirectUrl := "/tasks?error=Failed to create task"
@@ -124,6 +138,43 @@ func (mlh *MindloopHandler) HandleTaskCreate(w http.ResponseWriter, r *http.Requ
 		redirectUrl = source
 	}
 	http.Redirect(w, r, redirectUrl, http.StatusSeeOther)
+}
+
+func (mlh *MindloopHandler) HandleTaskDueUpdate(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Redirect(w, r, "/tasks", http.StatusSeeOther)
+		return
+	}
+
+	idStr := r.FormValue("id")
+	source := r.FormValue("source")
+	baseRedirect := "/tasks"
+	if source != "" {
+		baseRedirect = source
+	}
+
+	id, err := strconv.ParseUint(idStr, 10, 32)
+	if err != nil {
+		http.Redirect(w, r, baseRedirect+"?error=Invalid task ID", http.StatusSeeOther)
+		return
+	}
+
+	var dueDate *time.Time
+	if r.FormValue("clear") != "true" {
+		dueDate, err = nlp.ParseDueDate(r.FormValue("due_date"))
+		if err != nil {
+			http.Redirect(w, r, baseRedirect+"?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+			return
+		}
+	}
+
+	if _, err := mlh.task.UpdateTaskDueDate(uint(id), dueDate); err != nil {
+		log.Error().Err(err).Msg("Error updating task due date")
+		http.Redirect(w, r, baseRedirect+"?error=Failed to update due date", http.StatusSeeOther)
+		return
+	}
+
+	http.Redirect(w, r, baseRedirect, http.StatusSeeOther)
 }
 
 func (mlh *MindloopHandler) HandleTaskComplete(w http.ResponseWriter, r *http.Request) {

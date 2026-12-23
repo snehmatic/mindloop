@@ -1,6 +1,7 @@
 package nlp
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
@@ -53,4 +54,25 @@ func ExtractDate(title string) (string, *time.Time) {
 	}
 
 	return title, &parsedTime
+}
+
+// ParseDueDate parses an explicit due date string in YYYY-MM-DD format or via
+// natural language (e.g. "tomorrow", "next friday"). An empty string returns nil, nil.
+func ParseDueDate(raw string) (*time.Time, error) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return nil, nil
+	}
+
+	if t, err := time.ParseInLocation("2006-01-02", s, time.Local); err == nil {
+		return &t, nil
+	}
+
+	ref := time.Now()
+	parsed, err := naturaldate.Parse(s, ref)
+	if err != nil || parsed.Equal(ref) {
+		return nil, fmt.Errorf("invalid due date %q (use YYYY-MM-DD or natural language like 'tomorrow')", s)
+	}
+	day := time.Date(parsed.Year(), parsed.Month(), parsed.Day(), 0, 0, 0, 0, time.Local)
+	return &day, nil
 }

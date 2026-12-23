@@ -152,20 +152,34 @@ type Intent struct {
 	DueDate *time.Time `json:"due_date,omitempty"`
 }
 
+// IsDateOverdue reports whether dueDate is strictly before today (local midnight)
+// for an item that has not been completed.
+func IsDateOverdue(dueDate *time.Time, isDone bool, now time.Time) bool {
+	if dueDate == nil || isDone {
+		return false
+	}
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	dueLocal := dueDate.In(now.Location())
+	dueDay := time.Date(dueLocal.Year(), dueLocal.Month(), dueLocal.Day(), 0, 0, 0, 0, now.Location())
+	return dueDay.Before(today)
+}
+
 // IntentView is a simplified representation of an Intent for the UI
 type IntentView struct {
-	ID      uint
-	Name    string
-	Status  string
-	EndedAt string
-	DueDate string
+	ID        uint
+	Name      string
+	Status    string
+	EndedAt   string
+	DueDate   string
+	IsOverdue bool
 }
 
 func ToIntentView(i Intent) IntentView {
 	iv := IntentView{
-		ID:     i.ID,
-		Name:   i.Name,
-		Status: i.Status,
+		ID:        i.ID,
+		Name:      i.Name,
+		Status:    i.Status,
+		IsOverdue: IsDateOverdue(i.DueDate, i.Status == StatusDone, time.Now()),
 	}
 	if i.EndedAt != nil {
 		iv.EndedAt = i.EndedAt.Format("2006-01-02 15:04")
@@ -379,6 +393,7 @@ type TaskView struct {
 	FocusSessionTitle string        `json:"focus_session_title,omitempty"`
 	Position          int           `json:"position"`
 	DueDate           string        `json:"due_date,omitempty"`
+	IsOverdue         bool          `json:"is_overdue,omitempty"`
 	SubTasks          []SubTaskView `json:"sub_tasks"`
 	CreatedAt         string        `json:"created_at"`
 }
@@ -396,6 +411,7 @@ func ToTaskView(t Task) TaskView {
 		IntentID:       t.IntentID,
 		FocusSessionID: t.FocusSessionID,
 		Position:       t.Position,
+		IsOverdue:      IsDateOverdue(t.DueDate, t.Status == StatusCompleted, time.Now()),
 		SubTasks:       subTasks,
 		CreatedAt:      t.CreatedAt.Format("2006-01-02 15:04:05"),
 	}

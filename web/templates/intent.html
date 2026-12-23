@@ -57,19 +57,29 @@
         Today's Focus
     </div>
 
-    <div id="intent-display" class="flex-center gap-sm mb-lg">
+    <div id="intent-display" class="flex-center gap-sm mb-lg" style="flex-wrap: wrap;">
         <h1 class="hero-title mb-0">{{ .CurrentIntent.Name }}</h1>
         <button onclick="toggleEditIntent()" class="btn btn-sm btn-secondary"
             style="border-radius: 50%; width: 36px; height: 36px; padding: 0;" title="Edit">
             <i data-lucide="edit-2" style="width: 14px; height: 14px;"></i>
         </button>
+        {{ if .CurrentIntent.DueDate }}
+        <span class="badge" style="background: {{ if isOverdue .CurrentIntent.DueDate .CurrentIntent.Status }}var(--danger-bg){{ else }}var(--bg-secondary){{ end }}; color: {{ if isOverdue .CurrentIntent.DueDate .CurrentIntent.Status }}var(--danger){{ else }}var(--text-secondary){{ end }}; font-weight: 500;">
+            <i data-lucide="calendar" style="width: 12px; height: 12px; margin-right: 4px;"></i>
+            Due {{ formatDate .CurrentIntent.DueDate }}{{ if isOverdue .CurrentIntent.DueDate .CurrentIntent.Status }} (Overdue){{ end }}
+        </span>
+        {{ end }}
     </div>
 
     <!-- Edit Form (Hidden) -->
-    <div id="intent-edit-form" style="display: none; max-width: 500px; margin-bottom: 2rem; width: 100%;">
-        <form action="/intent/update" method="POST" class="flex-center gap-sm">
+    <div id="intent-edit-form" style="display: none; max-width: 600px; margin-bottom: 2rem; width: 100%;">
+        <form action="/intent/update" method="POST" class="flex-center gap-sm" style="flex-wrap: wrap;">
             <input type="hidden" name="id" value="{{ .CurrentIntent.ID }}">
-            <input type="text" name="name" value="{{ .CurrentIntent.Name }}" required class="text-center text-lg">
+            <input type="text" name="name" value="{{ .CurrentIntent.Name }}" required class="text-center text-lg" style="flex: 1; min-width: 220px;">
+            <input type="date" name="due_date" value="{{ formatDate .CurrentIntent.DueDate }}" class="form-control" title="Due date (optional)" style="width: auto;">
+            {{ if .CurrentIntent.DueDate }}
+            <button type="submit" name="clear_due_date" value="true" class="btn btn-secondary">Clear Date</button>
+            {{ end }}
             <button type="submit" class="btn btn-primary">Save</button>
             <button type="button" class="btn btn-secondary" onclick="toggleEditIntent()">Cancel</button>
         </form>
@@ -172,6 +182,7 @@
     <p class="text-muted">Set a single intention to guide your actions.</p>
     <form action="/intent/set" method="POST" class="flex-col mt-lg" style="width: 100%; max-width: 400px; gap: 1rem;">
         <input type="text" name="name" placeholder="e.g. Finish the API Refactor" required class="text-center">
+        <input type="date" name="due_date" class="form-control" title="Due date (optional)">
         <button type="submit" class="btn btn-primary btn-lg" style="width: 100%;">Set Intent</button>
     </form>
 </div>
@@ -236,7 +247,12 @@
                     data-searchable="{{ .Name }}">
                     <div>
                         <div style="font-weight: 500;">{{ .Name }}</div>
-                        <div class="text-xs text-muted">{{ .CreatedAt.Format "Jan 02" }} - {{ title .Status }}</div>
+                        <div class="text-xs text-muted">
+                            {{ .CreatedAt.Format "Jan 02" }} - {{ title .Status }}
+                            {{ if .DueDate }}
+                            · <span style="{{ if isOverdue .DueDate .Status }}color: var(--danger); font-weight: 600;{{ end }}">Due {{ formatDate .DueDate }}{{ if isOverdue .DueDate .Status }} (Overdue){{ end }}</span>
+                            {{ end }}
+                        </div>
                     </div>
                     <form action="/intent/delete" method="POST" class="mb-0"
                         onsubmit="return confirm('Delete this intent?');">

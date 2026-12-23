@@ -2,6 +2,7 @@ package task_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/glebarez/sqlite"
 	"github.com/snehmatic/mindloop/internal/core/task"
@@ -92,5 +93,45 @@ func TestTaskService(t *testing.T) {
 	tasks, _ = s.ListTasks()
 	if len(tasks) != 0 {
 		t.Errorf("Expected 0 tasks after deletion, got %d", len(tasks))
+	}
+}
+
+func TestTaskDueDateManagement(t *testing.T) {
+	db := setupTestDB(t)
+	s := task.NewService(task.NewSQLRepository(db))
+
+	due := time.Date(2026, 12, 31, 0, 0, 0, 0, time.Local)
+	created, err := s.CreateTaskWithDueDate("Ship feature", nil, nil, &due)
+	if err != nil {
+		t.Fatalf("Failed to create task with due date: %v", err)
+	}
+	if created.DueDate == nil || created.DueDate.Format("2006-01-02") != "2026-12-31" {
+		t.Fatalf("Expected due date 2026-12-31, got %v", created.DueDate)
+	}
+
+	nextDue := time.Date(2027, 1, 15, 0, 0, 0, 0, time.Local)
+	updated, err := s.UpdateTaskDueDate(created.ID, &nextDue)
+	if err != nil {
+		t.Fatalf("Failed to update due date: %v", err)
+	}
+	if updated.DueDate == nil || updated.DueDate.Format("2006-01-02") != "2027-01-15" {
+		t.Fatalf("Expected due date 2027-01-15, got %v", updated.DueDate)
+	}
+
+	cleared, err := s.UpdateTaskDueDate(created.ID, nil)
+	if err != nil {
+		t.Fatalf("Failed to clear due date: %v", err)
+	}
+	if cleared.DueDate != nil {
+		t.Fatalf("Expected nil due date after clearing, got %v", cleared.DueDate)
+	}
+
+	// Overdue check
+	yesterday := time.Now().AddDate(0, 0, -1)
+	if !models.IsDateOverdue(&yesterday, false, time.Now()) {
+		t.Fatal("Expected yesterday pending task to be overdue")
+	}
+	if models.IsDateOverdue(&yesterday, true, time.Now()) {
+		t.Fatal("Expected completed task not to be overdue")
 	}
 }

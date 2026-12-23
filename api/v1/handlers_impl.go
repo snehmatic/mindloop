@@ -21,6 +21,7 @@ import (
 	"github.com/snehmatic/mindloop/internal/config"
 	"github.com/snehmatic/mindloop/internal/core/motivation"
 	"github.com/snehmatic/mindloop/internal/core/points"
+	"github.com/snehmatic/mindloop/internal/nlp"
 	"github.com/snehmatic/mindloop/models"
 )
 
@@ -476,7 +477,14 @@ func (mlh *MindloopHandler) HandleIntentSet(w http.ResponseWriter, r *http.Reque
 	}
 
 	name := r.FormValue("name")
-	_, err := mlh.intent.StartIntent(name)
+	dueDateStr := r.FormValue("due_date")
+	dueDate, err := nlp.ParseDueDate(dueDateStr)
+	if err != nil {
+		http.Redirect(w, r, "/intent?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+
+	_, err = mlh.intent.StartIntentWithDueDate(name, dueDate)
 	if err != nil {
 		log.Error().Err(err).Msg("Error setting intent")
 		http.Redirect(w, r, "/intent?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
@@ -503,6 +511,16 @@ func (mlh *MindloopHandler) HandleIntentUpdate(w http.ResponseWriter, r *http.Re
 	}
 
 	i.Name = name
+	if r.FormValue("clear_due_date") == "true" {
+		i.DueDate = nil
+	} else if _, hasDueField := r.Form["due_date"]; hasDueField {
+		dueDate, parseErr := nlp.ParseDueDate(r.FormValue("due_date"))
+		if parseErr != nil {
+			http.Redirect(w, r, "/intent?error="+url.QueryEscape(parseErr.Error()), http.StatusSeeOther)
+			return
+		}
+		i.DueDate = dueDate
+	}
 
 	if err := mlh.intent.UpdateIntent(i); err != nil {
 		log.Error().Err(err).Msg("Error updating intent")

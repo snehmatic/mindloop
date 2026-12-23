@@ -55,8 +55,17 @@ Intents help you set a single-threaded goal to maintain focus.
 *   **Start an intent:**
     ```bash
     mindloop intent start "Implement feature X"
+    # With an explicit due date (YYYY-MM-DD or natural language)
+    mindloop intent start "Ship v2" --due 2026-12-31
     ```
     This sets your current active intent.
+
+*   **Set or clear an intent's due date:**
+    ```bash
+    mindloop intent due <intent_id> 2026-12-31
+    mindloop intent due <intent_id> "next friday"
+    mindloop intent due <intent_id> --clear
+    ```
 
 *   **Check current intent:**
     ```bash
@@ -331,13 +340,22 @@ Manage independent tasks and optionally link them to intents or focus sessions.
 *   **Add a task:**
     ```bash
     mindloop task add "Write documentation"
-    # Link to an intent or focus session
-    mindloop task add "Write API docs" --intent-id 12
+    # Link to an intent or focus session, or set a due date
+    mindloop task add "Write API docs" --intent-id 12 --due tomorrow
+    ```
+
+*   **Set or clear a task's due date:**
+    ```bash
+    mindloop task due <task_id> 2026-12-31
+    mindloop task due <task_id> --clear
     ```
 
 *   **List tasks:**
     ```bash
     mindloop task list
+    mindloop task list --overdue
+    mindloop task list --due-today
+    mindloop task list --has-due
     ```
 
 *   **Complete a task:**

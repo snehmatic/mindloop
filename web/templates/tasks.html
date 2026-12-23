@@ -17,9 +17,10 @@
     style="display: none; border-left: 4px solid var(--primary);">
     <h2 class="mb-sm">New Task</h2>
     <form action="/tasks/new" method="POST" class="add-form">
-        <div style="display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem;">
+        <div style="display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap;">
             <input type="text" name="title" id="new-task-title" class="form-control"
-                placeholder="What needs to be done?" required style="flex: 1;">
+                placeholder="What needs to be done?" required style="flex: 1; min-width: 220px;">
+            <input type="date" name="due_date" class="form-control" title="Due date (optional)" style="width: auto;">
         </div>
         {{ if or .ActiveIntents .ActiveSessions }}
         <div style="display: flex; gap: 0.75rem; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap;">
@@ -83,11 +84,26 @@
         
         <div class="control-group">
             <span class="control-label">
+                <i data-lucide="calendar"></i>
+                <span>Due</span>
+            </span>
+            <select class="filter-select" data-filter-key="due" id="task-due-filter">
+                <option value="">All Dates</option>
+                <option value="overdue">Overdue</option>
+                <option value="has-due">Has Due Date</option>
+                <option value="no-due">No Due Date</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <span class="control-label">
                 <i data-lucide="arrow-up-down"></i>
                 <span>Sort</span>
             </span>
             <select class="sort-select">
                 <option value="custom">Custom (Drag & Drop)</option>
+                <option value="due-asc">Due Date (Soonest)</option>
+                <option value="due-desc">Due Date (Latest)</option>
                 <option value="title-asc">Title (A-Z)</option>
                 <option value="title-desc">Title (Z-A)</option>
                 <option value="date-desc">Newest First</option>
@@ -104,6 +120,8 @@
         data-title="{{ .Title }}"
         data-intent="{{ .IntentName }}"
         data-focus="{{ .FocusSessionTitle }}"
+        data-due="{{ .DueDate }}"
+        data-overdue="{{ .IsOverdue }}"
         data-date="{{ .CreatedAt }}"
         data-searchable="{{ .Title }}"
         style="{{ if eq .Status "completed" }}opacity: 0.75; background-color: rgba(40, 167, 69, 0.03); border-color: rgba(40, 167, 69, 0.15);{{ end }}">
@@ -132,6 +150,20 @@
                 <div style="font-size: 0.85em; color: var(--text-secondary); display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
                     {{ if .IntentName }} <span><i data-lucide="crosshair" style="width:12px;height:12px;margin-right:2px;"></i> {{ .IntentName }}</span>{{ end }}
                     {{ if .FocusSessionTitle }} <span><i data-lucide="zap" style="width:12px;height:12px;margin-right:2px;"></i> {{ .FocusSessionTitle }}</span>{{ end }}
+                    {{ if .DueDate }}
+                    <span class="badge" style="background: {{ if .IsOverdue }}var(--danger-bg){{ else }}var(--bg-secondary){{ end }}; color: {{ if .IsOverdue }}var(--danger){{ else }}var(--text-secondary){{ end }}; font-weight: 500;">
+                        <i data-lucide="calendar" style="width:12px;height:12px;margin-right:2px;"></i> {{ .DueDate }}{{ if .IsOverdue }} (Overdue){{ end }}
+                    </span>
+                    {{ end }}
+                    <form action="/tasks/due" method="POST" style="display: inline-flex; align-items: center; gap: 0.25rem; margin: 0;">
+                        <input type="hidden" name="id" value="{{ .ID }}">
+                        <input type="date" name="due_date" value="{{ .DueDate }}" class="form-control form-control-sm" style="width: auto; padding: 0.15rem 0.35rem; font-size: 0.85em;" onchange="this.form.submit()" title="Set due date">
+                        {{ if .DueDate }}
+                        <button type="submit" name="clear" value="true" class="btn btn-sm btn-secondary" style="padding: 0.15rem 0.4rem; background: transparent;" title="Clear due date">
+                            <i data-lucide="x" style="width:12px;height:12px;"></i>
+                        </button>
+                        {{ end }}
+                    </form>
                 </div>
                 <div style="display: flex; gap: 0.5rem;">
                     {{ if ne .Status "completed" }}

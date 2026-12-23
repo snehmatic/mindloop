@@ -24,7 +24,15 @@ func NewService(repo Repository) *Service {
 
 // CreateTask persists a new task to the database
 func (s *Service) CreateTask(title string, intentID, focusID *uint) (*models.Task, error) {
+	return s.CreateTaskWithDueDate(title, intentID, focusID, nil)
+}
+
+// CreateTaskWithDueDate persists a new task with an optional explicit due date that overrides NLP parsing.
+func (s *Service) CreateTaskWithDueDate(title string, intentID, focusID *uint, explicitDueDate *time.Time) (*models.Task, error) {
 	cleanedTitle, dueDate := nlp.ExtractDate(title)
+	if explicitDueDate != nil {
+		dueDate = explicitDueDate
+	}
 
 	t := &models.Task{
 		Title:          cleanedTitle,
@@ -34,6 +42,19 @@ func (s *Service) CreateTask(title string, intentID, focusID *uint) (*models.Tas
 	}
 	if err := s.repo.CreateTask(t); err != nil {
 		logger.Error().Err(err).Msg("Failed to create task")
+		return nil, err
+	}
+	return t, nil
+}
+
+// UpdateTaskDueDate sets or clears (when dueDate is nil) a task's due date.
+func (s *Service) UpdateTaskDueDate(id uint, dueDate *time.Time) (*models.Task, error) {
+	t, err := s.repo.GetTask(id)
+	if err != nil {
+		return nil, ErrTaskNotFound
+	}
+	t.DueDate = dueDate
+	if err := s.repo.UpdateTask(t); err != nil {
 		return nil, err
 	}
 	return t, nil

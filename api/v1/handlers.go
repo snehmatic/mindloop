@@ -71,6 +71,15 @@ var templateFuncs = template.FuncMap{
 		}
 		return fmt.Sprintf("%s?v=1.0.0", path)
 	},
+	"formatDate": func(t *time.Time) string {
+		if t == nil {
+			return ""
+		}
+		return t.Format("2006-01-02")
+	},
+	"isOverdue": func(t *time.Time, status string) bool {
+		return models.IsDateOverdue(t, status == models.StatusDone || status == models.StatusCompleted, time.Now())
+	},
 }
 
 type MindloopHandler struct {

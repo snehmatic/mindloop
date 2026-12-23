@@ -27,7 +27,7 @@ The "Anti-Dashboard" vision puts friction-less capture first.
 
 ## Intents
 Set a single-threaded goal to maintain absolute focus. **One thing at a time.**
-- **Natural Language Dates**: Type "Finish report by next Friday" to automatically set a due date.
+- **Natural Language & Explicit Due Dates**: Type "Finish report by next Friday" or use the date picker / `--due` flag to set, edit, or clear due dates with overdue indicators.
 - Track lifecycle of your intents (Active, Completed, Failed).
 - **Side Quest Modal**: Manage ad-hoc tasks that interrupt your flow without losing context.
 
@@ -40,7 +40,7 @@ Break your intents into deep work chunks with a built-in timer.
 
 ## Tasks & Sub-tasks
 Manage independent to-do items and link them to your bigger goals.
-- **Natural Language Dates**: Just like Intents, tasks support natural language date parsing (e.g., "Review PR tomorrow").
+- **Due Date Management & Filtering**: Just like Intents, tasks support natural language parsing, explicit date pickers, inline edit/clear controls, overdue indicators, and sorting/filtering by due date (`--overdue`, `--due-today`, `--has-due` in CLI).
 - **Full Web UI**: Create, complete, and delete tasks directly from the Tasks page.
 - **Sub-tasks**: Break tasks into smaller, actionable sub-tasks with independent completion tracking.
 - **Link to Intents & Focus Sessions**: Optionally attach tasks to an active Intent or Focus Session when creating them.
