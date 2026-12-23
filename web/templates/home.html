@@ -65,7 +65,13 @@
                         <i data-lucide="crosshair" class="icon-sm"></i> Today's Focus
                     </div>
                     <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-start;">
-                        <h2 style="font-size: 2rem; font-weight: 800; line-height: 1.2; margin-bottom: 1.5rem; color: var(--text-main);">{{ .Dashboard.CurrentIntent.Name }}</h2>
+                        <h2 style="font-size: 2rem; font-weight: 800; line-height: 1.2; margin-bottom: {{ if .Dashboard.CurrentIntent.DueDate }}0.5rem{{ else }}1.5rem{{ end }}; color: var(--text-main);">{{ .Dashboard.CurrentIntent.Name }}</h2>
+                        {{ if .Dashboard.CurrentIntent.DueDate }}
+                        <span class="badge mb-md" style="background: {{ if isOverdue .Dashboard.CurrentIntent.DueDate .Dashboard.CurrentIntent.Status }}var(--danger-bg){{ else }}var(--bg-secondary){{ end }}; color: {{ if isOverdue .Dashboard.CurrentIntent.DueDate .Dashboard.CurrentIntent.Status }}var(--danger){{ else }}var(--text-secondary){{ end }}; font-weight: 500;">
+                            <i data-lucide="calendar" style="width: 12px; height: 12px; margin-right: 4px;"></i>
+                            Due {{ formatDate .Dashboard.CurrentIntent.DueDate }}{{ if isOverdue .Dashboard.CurrentIntent.DueDate .Dashboard.CurrentIntent.Status }} (Overdue){{ end }}
+                        </span>
+                        {{ end }}
                     </div>
                     <a href="/intent" class="btn btn-primary" style="width: 100%;">Focus on this <i data-lucide="arrow-right" class="icon-sm" style="margin-left: 4px;"></i></a>
                 </div>
@@ -108,7 +114,12 @@
                             <form action="/tasks/complete" method="POST" style="margin: 0; display: flex; align-items: center; gap: 0.5rem;">
                                 <input type="hidden" name="id" value="{{ .ID }}">
                                 <input type="checkbox" onchange="this.form.submit()" style="accent-color: var(--primary);">
-                                <span class="text-sm font-medium">{{ .Title }}</span>
+                                <span class="text-sm font-medium" style="flex: 1;">{{ .Title }}</span>
+                                {{ if .DueDate }}
+                                <span class="text-xs" style="color: {{ if .IsOverdue }}var(--danger){{ else }}var(--text-muted){{ end }}; font-weight: {{ if .IsOverdue }}600{{ else }}400{{ end }};">
+                                    {{ .DueDate }}{{ if .IsOverdue }} !{{ end }}
+                                </span>
+                                {{ end }}
                             </form>
                         </li>
                         {{ end }}

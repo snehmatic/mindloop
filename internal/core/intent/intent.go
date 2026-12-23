@@ -18,6 +18,10 @@ func NewService(repo Repository) *Service {
 }
 
 func (s *Service) StartIntent(name string) (*models.Intent, error) {
+	return s.StartIntentWithDueDate(name, nil)
+}
+
+func (s *Service) StartIntentWithDueDate(name string, explicitDueDate *time.Time) (*models.Intent, error) {
 	if name == "" {
 		return nil, ErrNameCannotBeEmpty
 	}
@@ -31,6 +35,9 @@ func (s *Service) StartIntent(name string) (*models.Intent, error) {
 	}
 
 	cleanedName, dueDate := nlp.ExtractDate(name)
+	if explicitDueDate != nil {
+		dueDate = explicitDueDate
+	}
 
 	intent := &models.Intent{
 		Name:    cleanedName,
@@ -62,6 +69,18 @@ func (s *Service) GetIntent(id string) (*models.Intent, error) {
 
 func (s *Service) UpdateIntent(intent *models.Intent) error {
 	return s.repo.UpdateIntent(intent)
+}
+
+func (s *Service) SetIntentDueDate(id string, dueDate *time.Time) (*models.Intent, error) {
+	intent, err := s.repo.GetIntent(id)
+	if err != nil {
+		return nil, err
+	}
+	intent.DueDate = dueDate
+	if err := s.repo.UpdateIntent(intent); err != nil {
+		return nil, err
+	}
+	return intent, nil
 }
 
 func (s *Service) EndIntent(idStr string, pointsToAward int) (*models.Intent, bool, error) {

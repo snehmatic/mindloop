@@ -105,6 +105,7 @@ func CreateRouter(mlh *v1.MindloopHandler) *mux.Router {
 	// Task Routes
 	r.HandleFunc("/tasks", mlh.HandleTaskList).Methods("GET")
 	r.HandleFunc("/tasks/new", mlh.HandleTaskCreate).Methods("POST")
+	r.HandleFunc("/tasks/due", mlh.HandleTaskDueUpdate).Methods("POST")
 	r.HandleFunc("/tasks/complete", mlh.HandleTaskComplete).Methods("POST")
 	r.HandleFunc("/tasks/delete", mlh.HandleTaskDelete).Methods("POST")
 	r.HandleFunc("/tasks/subtask/new", mlh.HandleSubtaskCreate).Methods("POST")

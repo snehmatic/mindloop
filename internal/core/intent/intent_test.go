@@ -3,6 +3,7 @@ package intent_test
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/glebarez/sqlite"
 	"github.com/snehmatic/mindloop/internal/core/intent"
@@ -151,5 +152,27 @@ func TestSingleOngoingIntentConstraint(t *testing.T) {
 	}
 	if _, err := s.StartIntent("Next Intent"); err != nil {
 		t.Fatalf("Expected starting new intent after ending previous to succeed, got %v", err)
+	}
+}
+
+func TestIntentDueDateManagement(t *testing.T) {
+	db := setupTestDB(t)
+	s := intent.NewService(intent.NewSQLRepository(db))
+
+	due := time.Date(2026, 12, 31, 0, 0, 0, 0, time.Local)
+	created, err := s.StartIntentWithDueDate("Finish Q4 roadmap", &due)
+	if err != nil {
+		t.Fatalf("Failed to start intent with due date: %v", err)
+	}
+	if created.DueDate == nil || created.DueDate.Format("2006-01-02") != "2026-12-31" {
+		t.Fatalf("Expected due date 2026-12-31, got %v", created.DueDate)
+	}
+
+	updated, err := s.SetIntentDueDate("1", nil)
+	if err != nil {
+		t.Fatalf("Failed to clear intent due date: %v", err)
+	}
+	if updated.DueDate != nil {
+		t.Fatalf("Expected nil due date after clearing, got %v", updated.DueDate)
 	}
 }

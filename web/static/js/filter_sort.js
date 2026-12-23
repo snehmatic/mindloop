@@ -206,6 +206,25 @@
             for (let filter of activeFilters) {
                 const itemVal = item.dataset[filter.key];
                 
+                // Custom checking for due date filters
+                if (filter.key === 'due') {
+                    const isOverdue = item.dataset.overdue === 'true';
+                    const hasDue = !!(itemVal && itemVal.trim() !== '');
+                    if (filter.val === 'overdue' && !isOverdue) {
+                        matchesSelects = false;
+                        break;
+                    }
+                    if (filter.val === 'has-due' && !hasDue) {
+                        matchesSelects = false;
+                        break;
+                    }
+                    if (filter.val === 'no-due' && hasDue) {
+                        matchesSelects = false;
+                        break;
+                    }
+                    continue;
+                }
+
                 // Custom checking for duration ranges
                 if (filter.key === 'duration') {
                     if (!itemVal) {
@@ -303,7 +322,14 @@
                         return sortDir === 'asc' ? numA - numB : numB - numA;
                     }
 
-                    // Try parsing as dates
+                    // Try parsing as dates (push empty values to the end)
+                    if (sortKey === 'due') {
+                        const emptyA = valA.trim() === '';
+                        const emptyB = valB.trim() === '';
+                        if (emptyA && emptyB) return 0;
+                        if (emptyA) return 1;
+                        if (emptyB) return -1;
+                    }
                     const dateA = Date.parse(valA);
                     const dateB = Date.parse(valB);
                     if (!isNaN(dateA) && !isNaN(dateB)) {
